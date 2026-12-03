@@ -1149,7 +1149,8 @@ pub fn main_get_app_name() -> String {
 }
 
 pub fn main_get_app_name_sync() -> SyncReturn<String> {
-    SyncReturn(get_app_name())
+    // Ekranda görünen ad (pencere başlığı); klasör ve hizmet için main_get_app_name kullanılır.
+    SyncReturn(crate::camlica::GORUNEN_AD.to_owned())
 }
 
 pub fn main_uri_prefix_sync() -> SyncReturn<String> {
