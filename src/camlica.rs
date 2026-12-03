@@ -15,8 +15,8 @@ pub const GORUNEN_AD: &str = "Çamlıca Bilişim Destek";
 pub const SUNUCU: &str = "destek.camlicabilisim.com";
 
 /// Sunucunun AÇIK anahtarı (/srv/kutular/rustdesk/data/id_ed25519.pub içeriği).
-/// Sunucu kurulunca doldurulur. Boşken derleme akışı durur.
-pub const ACIK_ANAHTAR: &str = "ANAHTAR_BEKLENIYOR";
+/// Sunucu 3 Aralık 2026 kuruldu.
+pub const ACIK_ANAHTAR: &str = "gszOW3tcIzQgH11rBYZ4ZhwuwieL67HqmUVFZscniSo=";
 
 /// Servis panelinin adresi. Program buraya /api/heartbeat ve /api/sysinfo gönderir,
 /// böylece cihaz panelde kendiliğinden görünür.
