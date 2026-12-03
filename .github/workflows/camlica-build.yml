@@ -5,6 +5,10 @@ name: Camlica Bilisim Destek (Windows)
 on:
   workflow_dispatch:
     inputs:
+      anahtarsiz-deneme:
+        description: "Anahtarsiz deneme (yalniz derlenir mi diye, surum yuklenmez)"
+        type: boolean
+        default: false
       upload-artifact:
         type: boolean
         default: true
@@ -179,6 +183,7 @@ jobs:
           submodules: recursive
 
       - name: Camlica anahtar kontrolu
+        if: ${{ !inputs.anahtarsiz-deneme }}
         shell: bash
         run: |
           if grep -q 'ANAHTAR_BEKLENIYOR' src/camlica.rs; then

@@ -7,6 +7,13 @@ bas = bas.replace('name: Build the flutter version of the RustDesk', 'name: Caml
 assert 'on:\n  workflow_call:\n' in bas
 bas = bas.replace('on:\n  workflow_call:\n', 'on:\n  workflow_dispatch:\n', 1)
 bas = bas.replace('        default: "nightly"', '        default: "camlica"', 1)
+bas = bas.replace('  workflow_dispatch:\n    inputs:\n',
+                  '  workflow_dispatch:\n    inputs:\n'
+                  '      anahtarsiz-deneme:\n'
+                  '        description: "Anahtarsiz deneme (yalniz derlenir mi diye, surum yuklenmez)"\n'
+                  '        type: boolean\n'
+                  '        default: false\n', 1)
+assert 'anahtarsiz-deneme' in bas
 bas += '\npermissions:\n  contents: write\n'
 parcalar = re.split(r'(?m)^(?=  [A-Za-z0-9_-]+:\n)', jobs)
 tut = ['validate-update-metadata-keys', 'generate-bridge', 'build-RustDeskTempTopMostWindow', 'build-for-windows-flutter']
@@ -17,6 +24,7 @@ govde, n1 = re.subn(r'          - \{\n              target: windows-11-arm,\n   
 govde, n2 = re.subn(r'          - \{\n              target: aarch64-pc-windows-msvc,.*?\n            \}\n', '', govde, flags=re.S)
 assert n1 == 1 and n2 == 1, (n1, n2)
 kontrol = '''      - name: Camlica anahtar kontrolu
+        if: ${{ !inputs.anahtarsiz-deneme }}
         shell: bash
         run: |
           if grep -q 'ANAHTAR_BEKLENIYOR' src/camlica.rs; then
