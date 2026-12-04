@@ -55,9 +55,46 @@ pub fn uygula() {
 }
 
 /// Program dosyasının adında "teknisyen" geçiyorsa teknisyen programıdır.
+/// Tek dosyalı program kendini geçici bir klasöre açıp orada başka adla çalışır;
+/// asıl dosya adı RUSTDESK_APPNAME ortam değişkeniyle gelir. Teknisyen olduğu
+/// anlaşılınca açılan klasöre bir işaret dosyası bırakılır ve camlicadestek://
+/// adresi bu programa bağlanır; Servis'teki "Bağlan" düğmesi böylece çalışır.
 pub fn teknisyen_mi() -> bool {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()))
-        .map_or(false, |ad| ad.contains("teknisyen"))
+    let teknisyen_adi = |s: &str| s.to_lowercase().contains("teknisyen");
+    let exe = std::env::current_exe().ok();
+    let ad_ile = std::env::var(crate::common::PORTABLE_APPNAME_RUNTIME_ENV_KEY)
+        .map_or(false, |s| teknisyen_adi(&s))
+        || exe
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .map_or(false, |n| teknisyen_adi(&n.to_string_lossy()));
+    let isaret = exe
+        .as_ref()
+        .and_then(|p| p.parent())
+        .map(|d| d.join("camlica-teknisyen.isaret"));
+    if ad_ile {
+        if let Some(i) = &isaret {
+            let _ = std::fs::write(i, "1");
+        }
+        #[cfg(windows)]
+        if let Some(e) = &exe {
+            let _ = adresi_kaydet(e);
+        }
+        return true;
+    }
+    isaret.map_or(false, |i| i.exists())
+}
+
+/// camlicadestek:// adresini bu kullanıcı için teknisyen programına bağlar (yönetici gerekmez).
+#[cfg(windows)]
+fn adresi_kaydet(exe: &std::path::Path) -> std::io::Result<()> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let kok = RegKey::predef(HKEY_CURRENT_USER);
+    let yol = format!("Software\\Classes\\{}", APP_NAME.to_lowercase());
+    let (anahtar, _) = kok.create_subkey(&yol)?;
+    anahtar.set_value("", &format!("URL:{}", GORUNEN_AD))?;
+    anahtar.set_value("URL Protocol", &"")?;
+    let (komut, _) = kok.create_subkey(format!("{}\\shell\\open\\command", yol))?;
+    komut.set_value("", &format!("\"{}\" \"%1\"", exe.display()))?;
+    Ok(())
 }
