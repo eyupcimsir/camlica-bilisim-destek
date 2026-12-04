@@ -79,21 +79,24 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget buildLeftPane(BuildContext context) {
     final isIncomingOnly = bind.isIncomingOnly();
     final isOutgoingOnly = bind.isOutgoingOnly();
+    // Çamlıca: müşteri programı (yalnız gelen bağlantı) kendi ekranını gösterir.
     final children = <Widget>[
-      if (!isOutgoingOnly) buildPresetPasswordWarning(),
-      if (bind.isCustomClient())
+      if (isIncomingOnly)
+        CamlicaMusteriEkrani(numara: gFFI.serverModel.serverId),
+      if (!isIncomingOnly && !isOutgoingOnly) buildPresetPasswordWarning(),
+      if (!isIncomingOnly && bind.isCustomClient())
         Align(
           alignment: Alignment.center,
           child: loadPowered(context),
         ),
-      Align(
-        alignment: Alignment.center,
-        child: loadLogo(),
-      ),
-      if (!isOutgoingOnly) const CamlicaBilgiKarti(),
-      buildTip(context),
-      if (!isOutgoingOnly) buildIDBoard(context),
-      if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (!isIncomingOnly)
+        Align(
+          alignment: Alignment.center,
+          child: loadLogo(),
+        ),
+      if (!isIncomingOnly) buildTip(context),
+      if (!isIncomingOnly && !isOutgoingOnly) buildIDBoard(context),
+      if (!isIncomingOnly && !isOutgoingOnly) buildPasswordBoard(context),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -115,7 +118,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     ];
     if (isIncomingOnly) {
       children.addAll([
-        Divider(),
+        const Divider(height: 1, color: Color(0xFFE8E6E1)),
         OnlineStatusWidget(
           onSvcStatusChanged: () {
             if (isInHomePage()) {
@@ -131,8 +134,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
       child: Container(
-        width: isIncomingOnly ? 280.0 : 240.0,
-        color: Theme.of(context).colorScheme.background,
+        width: isIncomingOnly ? 340.0 : 200.0,
+        color: isIncomingOnly ? Colors.white : Theme.of(context).colorScheme.background,
         child: Stack(
           children: [
             Column(

@@ -1,20 +1,28 @@
-// Çamlıca Bilişim Destek: müşteri ekranındaki firma kartı.
-// Bilgiler Servis panelinden gelir (GET <panel>/api/camlica/bilgi), gelmezse son
-// alınan bilgi, o da yoksa aşağıdaki varsayılanlar gösterilir.
+// Çamlıca Bilişim Destek: müşteri programının ana ekranı.
+// Firma bilgileri Servis panelinden gelir (GET <panel>/api/camlica/bilgi), gelmezse
+// son alınan bilgi, o da yoksa aşağıdaki varsayılanlar gösterilir.
 
 import 'dart:convert';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../utils/http_service.dart' as http;
 
-const _altin = Color(0xFFB8912F);
-const _altinAcik = Color(0xFFF7F0DC);
-const _yazi = Color(0xFF2B2B2B);
-const _soluk = Color(0xFF6B6B6B);
+class _Renk {
+  static const murekkep = Color(0xFF1C1C1E);
+  static const ikincil = Color(0xFF6E6E73);
+  static const cizgi = Color(0xFFE8E6E1);
+  static const zemin = Color(0xFFF7F6F3);
+  static const altin = Color(0xFFA9832A);
+  static const yesil = Color(0xFF1E9E52);
+}
+
 const _onbellekAnahtari = 'camlica-bilgi';
 
 class CamlicaBilgi {
@@ -36,11 +44,11 @@ class CamlicaBilgi {
 
   static const varsayilan = CamlicaBilgi(
     firma: 'Çamlıca Bilişim',
-    altBaslik: 'Uzaktan teknik destek',
+    altBaslik: 'UZAK DESTEK',
     telefon: '0552 532 92 92',
     saatler: '',
-    not: 'Destek numaranızı teknisyenimize söyleyin. '
-        'Siz kabul etmeden kimse bilgisayarınızı göremez.',
+    not: 'Bağlantı yalnız sizin onayınızla başlar. '
+        'Dilediğiniz an sonlandırabilirsiniz.',
     web: 'camlicabilisim.com',
   );
 
@@ -55,11 +63,10 @@ class CamlicaBilgi {
     const v = varsayilan;
     return CamlicaBilgi(
       firma: _metin(j['firma'], v.firma, 60),
-      altBaslik: _metin(j['alt_baslik'], v.altBaslik, 80),
+      altBaslik: _metin(j['alt_baslik'], v.altBaslik, 40),
       telefon: _metin(j['telefon'], v.telefon, 30),
-      saatler: j['saatler'] is String
-          ? _metin(j['saatler'], '', 120)
-          : v.saatler,
+      saatler:
+          j['saatler'] is String ? _metin(j['saatler'], '', 120) : v.saatler,
       not: _metin(j['not'], v.not, 240),
       web: _metin(j['web'], v.web, 80),
     );
@@ -74,14 +81,17 @@ class CamlicaBilgi {
   }
 }
 
-class CamlicaBilgiKarti extends StatefulWidget {
-  const CamlicaBilgiKarti({Key? key}) : super(key: key);
+/// Müşteri programının (yalnız gelen bağlantı) ana ekranı.
+class CamlicaMusteriEkrani extends StatefulWidget {
+  final TextEditingController numara;
+  const CamlicaMusteriEkrani({Key? key, required this.numara})
+      : super(key: key);
 
   @override
-  State<CamlicaBilgiKarti> createState() => _CamlicaBilgiKartiState();
+  State<CamlicaMusteriEkrani> createState() => _CamlicaMusteriEkraniState();
 }
 
-class _CamlicaBilgiKartiState extends State<CamlicaBilgiKarti> {
+class _CamlicaMusteriEkraniState extends State<CamlicaMusteriEkrani> {
   final bilgi = Rx<CamlicaBilgi>(CamlicaBilgi.varsayilan);
 
   @override
@@ -94,9 +104,7 @@ class _CamlicaBilgiKartiState extends State<CamlicaBilgiKarti> {
   void _onbellektenYukle() {
     try {
       final s = bind.mainGetLocalOption(key: _onbellekAnahtari);
-      if (s.isNotEmpty) {
-        bilgi.value = CamlicaBilgi.fromJson(jsonDecode(s));
-      }
+      if (s.isNotEmpty) bilgi.value = CamlicaBilgi.fromJson(jsonDecode(s));
     } catch (_) {}
   }
 
@@ -123,117 +131,212 @@ class _CamlicaBilgiKartiState extends State<CamlicaBilgiKarti> {
     return Obx(() {
       final b = bilgi.value;
       return Container(
-        margin: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _altin.withOpacity(0.35)),
-        ),
+        color: Colors.white,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(children: [
-              Image.asset('assets/camlica-logo.png', height: 46),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(b.firma,
-                        style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: _yazi)),
-                    Text(b.altBaslik,
-                        style: const TextStyle(fontSize: 12, color: _soluk)),
-                  ],
-                ),
-              ),
-            ]),
-            const SizedBox(height: 12),
-            _whatsappDugmesi(b),
-            if (b.saatler.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              _satir(Icons.schedule, b.saatler),
-            ],
-            if (b.web.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              InkWell(
-                onTap: () => launchUrl(Uri.parse(
-                    b.web.startsWith('http') ? b.web : 'https://${b.web}')),
-                child: _satir(Icons.language, b.web),
-              ),
-            ],
-            if (b.not.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: _altinAcik,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.verified_user_outlined,
-                        size: 16, color: _altin),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(b.not,
-                          style: const TextStyle(
-                              fontSize: 12, color: _yazi, height: 1.35)),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            _baslik(b),
+            Container(height: 1, color: _Renk.cizgi),
+            _numaraBolumu(b),
+            _iletisimBandi(b),
           ],
         ),
       );
     });
   }
 
-  Widget _whatsappDugmesi(CamlicaBilgi b) {
-    return Material(
-      color: const Color(0xFF1FA855),
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () =>
-            launchUrl(Uri.parse('https://wa.me/${b.whatsappNumara}')),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Row(children: [
-            const Icon(Icons.chat, size: 18, color: Colors.white),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('WhatsApp ve telefon',
-                      style: TextStyle(fontSize: 11, color: Colors.white70)),
-                  Text(b.telefon,
-                      style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white)),
-                ],
-              ),
-            ),
-          ]),
+  Widget _baslik(CamlicaBilgi b) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
+      child: Row(children: [
+        Image.asset('assets/camlica-logo.png', height: 38),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(b.firma,
+                  style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: _Renk.murekkep,
+                      letterSpacing: -0.2)),
+              const SizedBox(height: 2),
+              Text(b.altBaslik,
+                  style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: _Renk.altin,
+                      letterSpacing: 1.4)),
+            ],
+          ),
         ),
+      ]),
+    );
+  }
+
+  Widget _numaraBolumu(CamlicaBilgi b) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Destek numaranız',
+              style: TextStyle(fontSize: 12.5, color: _Renk.ikincil)),
+          const SizedBox(height: 6),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: widget.numara,
+            builder: (_, v, __) {
+              final numara = v.text.trim();
+              return Row(children: [
+                Expanded(
+                  child: SelectableText(
+                    numara.isEmpty ? '...' : numara,
+                    style: const TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w600,
+                      color: _Renk.murekkep,
+                      letterSpacing: 1.2,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                Tooltip(
+                  message: 'Kopyala',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: numara.isEmpty
+                        ? null
+                        : () {
+                            Clipboard.setData(ClipboardData(
+                                text: numara.replaceAll(' ', '')));
+                            showToast('Numara kopyalandı');
+                          },
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: _Renk.cizgi),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.copy_rounded,
+                          size: 18, color: _Renk.ikincil),
+                    ),
+                  ),
+                ),
+              ]);
+            },
+          ),
+          const SizedBox(height: 4),
+          const Text('Bu numarayı teknisyenimize iletin.',
+              style: TextStyle(fontSize: 12.5, color: _Renk.ikincil)),
+          if (b.not.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: Icon(Icons.lock_outline_rounded,
+                      size: 16, color: _Renk.altin),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(b.not,
+                      style: const TextStyle(
+                          fontSize: 12.5,
+                          color: _Renk.murekkep,
+                          height: 1.4)),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _iletisimBandi(CamlicaBilgi b) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: _Renk.zemin,
+        border: Border(top: BorderSide(color: _Renk.cizgi)),
+      ),
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('İLETİŞİM',
+              style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: _Renk.ikincil,
+                  letterSpacing: 1.4)),
+          const SizedBox(height: 10),
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () =>
+                launchUrl(Uri.parse('https://wa.me/${b.whatsappNumara}')),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _Renk.cizgi),
+              ),
+              child: Row(children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: const BoxDecoration(
+                      color: _Renk.yesil, shape: BoxShape.circle),
+                  child: const Icon(Icons.chat_rounded,
+                      size: 16, color: Colors.white),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(b.telefon,
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: _Renk.murekkep)),
+                      const Text('WhatsApp ve telefon',
+                          style:
+                              TextStyle(fontSize: 11.5, color: _Renk.ikincil)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.arrow_forward_ios_rounded,
+                    size: 13, color: _Renk.ikincil),
+              ]),
+            ),
+          ),
+          if (b.saatler.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _satir(Icons.schedule_rounded, b.saatler),
+          ],
+          if (b.web.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: () => launchUrl(Uri.parse(
+                  b.web.startsWith('http') ? b.web : 'https://${b.web}')),
+              child: _satir(Icons.language_rounded, b.web),
+            ),
+          ],
+        ],
       ),
     );
   }
 
   Widget _satir(IconData ikon, String yazi) {
     return Row(children: [
-      Icon(ikon, size: 16, color: _altin),
-      const SizedBox(width: 6),
+      Icon(ikon, size: 15, color: _Renk.ikincil),
+      const SizedBox(width: 8),
       Expanded(
           child: Text(yazi,
-              style: const TextStyle(fontSize: 12.5, color: _yazi))),
+              style: const TextStyle(fontSize: 12.5, color: _Renk.murekkep))),
     ]);
   }
 }
