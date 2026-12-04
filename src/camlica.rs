@@ -42,4 +42,22 @@ pub fn uygula() {
     gomulu.insert("hide-proxy-settings".to_owned(), "Y".to_owned());
     gomulu.insert("disable-change-id".to_owned(), "Y".to_owned());
     gomulu.insert("disable-change-permanent-password".to_owned(), "Y".to_owned());
+    drop(gomulu);
+
+    // Müşteri programı yalnız gelen bağlantı kabul eder, kimseye bağlanamaz.
+    // Teknisyen programı aynı dosyanın "teknisyen" geçen adla kopyasıdır
+    // (CamlicaTeknisyen.exe): yalnız bağlanır, kendi numarasını göstermez.
+    let tur = if teknisyen_mi() { "outgoing" } else { "incoming" };
+    config::HARD_SETTINGS
+        .write()
+        .unwrap()
+        .insert("conn-type".to_owned(), tur.to_owned());
+}
+
+/// Program dosyasının adında "teknisyen" geçiyorsa teknisyen programıdır.
+pub fn teknisyen_mi() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()))
+        .map_or(false, |ad| ad.contains("teknisyen"))
 }
