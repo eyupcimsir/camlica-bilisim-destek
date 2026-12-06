@@ -462,8 +462,8 @@ class _CmHeaderState extends State<_CmHeader>
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
           colors: [
-            Color(0xff00bfe1),
-            Color(0xff0071ff),
+            Color(0xff2b2b30), // Çamlıca: antrasit
+            Color(0xff141416),
           ],
         ),
       ),
@@ -483,6 +483,15 @@ class _CmHeaderState extends State<_CmHeader>
               mainAxisAlignment: MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const Text(
+                  'ÇAMLICA BİLİŞİM TEKNİSYENİ',
+                  style: TextStyle(
+                      color: Color(0xFFD9B865),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.3),
+                ),
+                const SizedBox(height: 2),
                 FittedBox(
                     child: Text(
                   client.name,

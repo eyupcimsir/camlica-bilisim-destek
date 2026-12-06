@@ -44,17 +44,22 @@ pub fn uygula() {
     gomulu.insert("disable-change-permanent-password".to_owned(), "Y".to_owned());
     drop(gomulu);
 
-    // Müşteri programı yalnız gelen bağlantı kabul eder, kimseye bağlanamaz.
-    // Teknisyen programı aynı dosyanın "teknisyen" geçen adla kopyasıdır
-    // (CamlicaTeknisyen.exe): yalnız bağlanır, kendi numarasını göstermez.
-    let tur = if teknisyen_mi() { "outgoing" } else { "incoming" };
-    config::HARD_SETTINGS
-        .write()
-        .unwrap()
-        .insert("conn-type".to_owned(), tur.to_owned());
+    // Tek program, iki hal:
+    // Müşteri hali (varsayılan): yalnız gelen bağlantı kabul eder, kimseye bağlanamaz.
+    // Teknisyen hali: müşteri ekranındaki "Teknisyen girişi" ile Servis hesabıyla
+    // giriş yapılınca açılır (yerel ayar TEKNISYEN_AYARI = "Y"), bağlanabilir.
+    if !teknisyen_mi() {
+        config::HARD_SETTINGS
+            .write()
+            .unwrap()
+            .insert("conn-type".to_owned(), "incoming".to_owned());
+    }
 }
 
-/// Program dosyasının adında "teknisyen" geçiyorsa teknisyen programıdır.
+/// Teknisyen girişi yapılınca Flutter tarafı bu yerel ayarı "Y" yapar.
+pub const TEKNISYEN_AYARI: &str = "camlica-teknisyen";
+
+/// Teknisyen hali mi? Giriş yapılmışsa ya da (deneme için) dosya adında "teknisyen" geçiyorsa.
 /// Tek dosyalı program kendini geçici bir klasöre açıp orada başka adla çalışır;
 /// asıl dosya adı RUSTDESK_APPNAME ortam değişkeniyle gelir. Teknisyen olduğu
 /// anlaşılınca açılan klasöre bir işaret dosyası bırakılır ve camlicadestek://
@@ -82,7 +87,17 @@ pub fn teknisyen_mi() -> bool {
         }
         return true;
     }
-    isaret.map_or(false, |i| i.exists())
+    if isaret.map_or(false, |i| i.exists()) {
+        return true;
+    }
+    if config::LocalConfig::get_option(TEKNISYEN_AYARI) == "Y" {
+        #[cfg(windows)]
+        if let Some(e) = &exe {
+            let _ = adresi_kaydet(e);
+        }
+        return true;
+    }
+    false
 }
 
 /// camlicadestek:// adresini bu kullanıcı için teknisyen programına bağlar (yönetici gerekmez).
