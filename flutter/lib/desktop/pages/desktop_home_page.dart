@@ -107,16 +107,18 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     ];
     if (isIncomingOnly) {
       children.addAll([
-        const Divider(height: 1, color: Color(0xFFE8E6E1)),
-        OnlineStatusWidget(
-          onSvcStatusChanged: () {
-            if (isInHomePage()) {
-              Future.delayed(Duration(milliseconds: 300), () {
-                _updateWindowSize();
-              });
-            }
-          },
-        ).marginOnly(bottom: 6, right: 6)
+        // Çamlıca: durum zaten karşılamadaki "Çevrim içi" işaretinde; satır gizli.
+        Offstage(
+          child: OnlineStatusWidget(
+            onSvcStatusChanged: () {
+              if (isInHomePage()) {
+                Future.delayed(Duration(milliseconds: 300), () {
+                  _updateWindowSize();
+                });
+              }
+            },
+          ),
+        )
       ]);
     }
     final textColor = Theme.of(context).textTheme.titleLarge?.color;
@@ -464,6 +466,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     }
 
     if (isWindows && !bind.isDisableInstallation()) {
+      if (!bind.mainIsInstalled() && bind.isIncomingOnly()) {
+        // Çamlıca: RustDesk'in pembe kartı yerine sade kurulum satırı.
+        return CamlicaKurulumKarti(onKur: () async {
+          await rustDeskWinManager.closeAllSubWindows();
+          bind.mainGotoInstall();
+        });
+      }
       if (!bind.mainIsInstalled()) {
         return buildInstallCard(
             "", bind.isOutgoingOnly() ? "" : "install_tip", "Install",

@@ -113,3 +113,46 @@ fn adresi_kaydet(exe: &std::path::Path) -> std::io::Result<()> {
     komut.set_value("", &format!("\"{}\" \"%1\"", exe.display()))?;
     Ok(())
 }
+
+// Uzaktan yeniden başlatma: teknisyen onaylı bağlantıdayken "yeniden başlat" derse
+// bilgisayar açılınca aynı teknisyen oturumu müşteri onayı beklemeden geri bağlanır.
+// Bilet yalnız bir kez ve 15 dakika geçerlidir; aynı teknisyen numarası ve aynı
+// oturum numarası (teknisyen programının rastgele ürettiği, dışarıdan bilinmeyen sayı) gerekir.
+const YB_SURE_SN: u64 = 15 * 60;
+
+fn yb_dosya() -> std::path::PathBuf {
+    config::Config::file().with_file_name("camlica-yb-bilet.txt")
+}
+
+fn simdi_sn() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Yeniden başlatmadan hemen önce çağrılır.
+pub fn yeniden_baslatma_bileti_yaz(peer_id: &str, session_id: u64) {
+    let _ = std::fs::write(
+        yb_dosya(),
+        format!("{}|{}|{}", peer_id, session_id, simdi_sn()),
+    );
+}
+
+/// Açılıştan sonra gelen bağlantıda: bilet bu oturuma aitse true döner ve bilet silinir.
+pub fn yeniden_baslatma_bileti_kullan(peer_id: &str, session_id: u64) -> bool {
+    let yol = yb_dosya();
+    let Ok(icerik) = std::fs::read_to_string(&yol) else {
+        return false;
+    };
+    let p: Vec<&str> = icerik.trim().split('|').collect();
+    let zaman = p.get(2).and_then(|z| z.parse::<u64>().ok()).unwrap_or(0);
+    if p.len() != 3 || simdi_sn().saturating_sub(zaman) > YB_SURE_SN {
+        let _ = std::fs::remove_file(&yol);
+        return false;
+    }
+    if session_id != 0 && p[0] == peer_id && p[1] == session_id.to_string() {
+        let _ = std::fs::remove_file(&yol);
+        return true;
+    }
+    false
+}

@@ -953,3 +953,52 @@ class CamlicaDestekOzeti extends StatelessWidget {
     );
   }
 }
+
+
+/// Kurulmamış (tek dosya) müşteri programında en altta küçük kurulum satırı.
+class CamlicaKurulumKarti extends StatelessWidget {
+  final VoidCallback onKur;
+  const CamlicaKurulumKarti({Key? key, required this.onKur}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: _Renk.zemin,
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _Renk.cizgi),
+        ),
+        child: Row(children: [
+          const Icon(Icons.download_done_rounded,
+              size: 18, color: _Renk.altin),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Text(
+              'Kalıcı kurarsanız her seferinde açmanız gerekmez.',
+              style: TextStyle(
+                  fontSize: 11.5, color: _Renk.ikincil, height: 1.35),
+            ),
+          ),
+          const SizedBox(width: 6),
+          TextButton(
+            onPressed: onKur,
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: _Renk.altin,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              minimumSize: const Size(0, 30),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Kur',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+      ),
+    );
+  }
+}

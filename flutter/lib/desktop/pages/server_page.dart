@@ -1097,8 +1097,9 @@ class _CmControlPanel extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
+        // Çamlıca: tam yetki ana "Kabul Et" düğmesinde; ayrı düğme gösterilmez.
         Offstage(
-          offstage: !showElevation || !showAccept,
+          offstage: true,
           child: buildButton(context, color: Colors.green[700], onClick: () {
             handleAccept(context);
             handleElevate(context);
@@ -1124,6 +1125,9 @@ class _CmControlPanel extends StatelessWidget {
                   color: const Color(0xFF1E9E52),
                   onClick: () {
                     handleAccept(context);
+                    // Kurulmamış programda tam yetki iste (Windows onay penceresi çıkar).
+                    // Kurulu programda hizmet zaten tam yetkilidir.
+                    if (showElevation) handleElevate(context);
                     windowManager.minimize();
                   },
                   icon: const Icon(Icons.check_rounded,

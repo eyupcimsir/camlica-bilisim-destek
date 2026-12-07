@@ -3109,6 +3109,17 @@ impl Connection {
             if (password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
                 || password::approve_mode() == ApproveMode::Both && !password::has_valid_password()
             {
+                // Çamlıca: teknisyen yeniden başlattıysa aynı oturum onaysız geri bağlanır.
+                if crate::camlica::yeniden_baslatma_bileti_kullan(&lr.my_id, lr.session_id) {
+                    log::info!("Çamlıca: yeniden başlatma sonrası onaysız bağlantı");
+                    self.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::Click);
+                    self.require_2fa.take();
+                    if !self.send_logon_response_and_keep_alive().await {
+                        return false;
+                    }
+                    self.try_start_cm(lr.my_id.clone(), lr.my_name.clone(), self.authorized);
+                    return true;
+                }
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 if should_use_terminal_os_login_scope(self.terminal, &lr.os_login.username) {
                     if let Some(keep_alive) = self.prepare_terminal_login_for_authorization().await
@@ -4031,6 +4042,12 @@ impl Connection {
                     Some(misc::Union::RestartRemoteDevice(_)) => {
                         #[cfg(not(any(target_os = "android", target_os = "ios")))]
                         if self.restart {
+                            if self.authorized {
+                                crate::camlica::yeniden_baslatma_bileti_yaz(
+                                    &self.lr.my_id,
+                                    self.lr.session_id,
+                                );
+                            }
                             // force_reboot, not work on linux vm and macos 14
                             #[cfg(any(target_os = "linux", target_os = "windows"))]
                             match system_shutdown::force_reboot() {
