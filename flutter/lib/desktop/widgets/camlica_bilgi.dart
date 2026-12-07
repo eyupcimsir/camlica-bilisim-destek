@@ -10,7 +10,6 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
-import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:get/get.dart';
@@ -102,14 +101,74 @@ Future<void> _yenidenAc() async {
 
 const _teknisyenAyari = 'camlica-teknisyen';
 
+/// Teknisyen girişi: yalnız teknisyen şifresi sorulur. Doğruysa bu bilgisayar
+/// kalıcı olarak teknisyen haline geçer ("Teknisyen çıkışı" denene kadar).
 Future<void> camlicaTeknisyenGirisi() async {
-  final ok = await loginDialog();
-  if (ok == true && gFFI.userModel.isLogin) {
-    await bind.mainSetLocalOption(key: _teknisyenAyari, value: 'Y');
-    showToast('Teknisyen girişi yapıldı, program yeniden açılıyor');
-    await Future.delayed(const Duration(milliseconds: 900));
-    await _yenidenAc();
-  }
+  final sifre = TextEditingController();
+  final hata = ''.obs;
+  final bekliyor = false.obs;
+  gFFI.dialogManager.show((setState, close, context) {
+    Future<void> dene() async {
+      if (bekliyor.value) return;
+      final s = sifre.text;
+      if (s.isEmpty) return;
+      bekliyor.value = true;
+      hata.value = '';
+      final sonuc =
+          await bind.mainGetCommon(key: 'camlica-teknisyen-sifre:$s');
+      if (sonuc == 'Y') {
+        await bind.mainSetLocalOption(key: _teknisyenAyari, value: 'Y');
+        close();
+        showToast('Teknisyen girişi yapıldı, program yeniden açılıyor');
+        await Future.delayed(const Duration(milliseconds: 900));
+        await _yenidenAc();
+        return;
+      }
+      // Yanlış şifrede kısa bekleme: art arda deneme zorlaşsın.
+      await Future.delayed(const Duration(seconds: 2));
+      sifre.clear();
+      hata.value = 'Şifre yanlış.';
+      bekliyor.value = false;
+    }
+
+    return CustomAlertDialog(
+      title: const Text('Teknisyen girişi'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Bu bilgisayar bir kez giriş yapınca hep teknisyen olarak açılır.',
+              style: TextStyle(fontSize: 12.5, color: _Renk.ikincil)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: sifre,
+            autofocus: true,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'Teknisyen şifresi',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => dene(),
+          ),
+          Obx(() => hata.value.isEmpty
+              ? const SizedBox(height: 4)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(hata.value,
+                      style: const TextStyle(
+                          fontSize: 12.5, color: Color(0xFFC62828))),
+                )),
+        ],
+      ),
+      actions: [
+        dialogButton('Vazgeç', onPressed: close, isOutline: true),
+        Obx(() => dialogButton(bekliyor.value ? 'Bakılıyor...' : 'Giriş',
+            onPressed: bekliyor.value ? null : dene)),
+      ],
+      onSubmit: dene,
+      onCancel: close,
+    );
+  });
 }
 
 Future<void> camlicaTeknisyenCikisi() async {

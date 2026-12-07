@@ -5,8 +5,9 @@ use std::cell::RefCell;
 const GIF_DATA: &[u8] = include_bytes!("./res/spin.gif");
 const LABEL_DATA: &[u8] = include_bytes!("./res/label.png");
 const GIF_SIZE: i32 = 32;
-const BG_COLOR: [u8; 3] = [90, 90, 120];
-const BORDER_COLOR: [u8; 3] = [40, 40, 40];
+// Çamlıca: antrasit zemin, altın çerçeve.
+const BG_COLOR: [u8; 3] = [28, 28, 30];
+const BORDER_COLOR: [u8; 3] = [156, 122, 43];
 const GIF_DELAY: u64 = 30;
 
 #[derive(Default)]
@@ -82,7 +83,7 @@ mod basic_app_ui {
     impl nwg::NativeUi<BasicAppUi> for BasicApp {
         fn build_ui(mut data: BasicApp) -> Result<BasicAppUi, nwg::NwgError> {
             data.decoder = nwg::ImageDecoder::new()?;
-            let col_cnt: i32 = 7;
+            let col_cnt: i32 = 10;
             let row_cnt: i32 = 3;
             let border_width: i32 = 1;
             let window_size = (
@@ -162,8 +163,8 @@ mod basic_app_ui {
                 .margin([0, 0, 0, 0])
                 .max_column(Some(col_cnt as _))
                 .max_row(Some(row_cnt as _))
-                .child_item(GridLayoutItem::new(&ui.gif_image, 2, 1, 1, 1))
-                .child_item(GridLayoutItem::new(&ui.label_image, 3, 1, 3, 1))
+                .child_item(GridLayoutItem::new(&ui.gif_image, 1, 1, 1, 1))
+                .child_item(GridLayoutItem::new(&ui.label_image, 3, 1, 6, 1))
                 .build(&ui.inner_layout)?;
 
             // Events

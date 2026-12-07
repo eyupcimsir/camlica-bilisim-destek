@@ -156,3 +156,59 @@ pub fn yeniden_baslatma_bileti_kullan(peer_id: &str, session_id: u64) -> bool {
     }
     false
 }
+
+// Teknisyen şifresi: müşteri ekranındaki "Teknisyen girişi" yalnız bu şifreyi sorar.
+// Burada şifrenin kendisi YOK, yalnız özeti var (PBKDF2-HMAC-SHA256, 100000 tur).
+// Özeti Eyüp kendi bilgisayarında üretir (DURUM.md'deki komut); boşsa giriş kapalıdır.
+// Teknisyen hali yalnız dışarı bağlanmayı açar; müşteri yine "Kabul Et" demeden giremez.
+pub const TEKNISYEN_SIFRE_OZETI: &str = "a4178285e3cfffabda3700e31bc2079106185161252535f869fdd3927fb77c23";
+const TEKNISYEN_TUZ: &[u8] = b"camlica-teknisyen-2026";
+const TEKNISYEN_TUR: u32 = 100_000;
+
+fn hmac_sha256(anahtar: &[u8], veri: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let mut k = [0u8; 64];
+    if anahtar.len() > 64 {
+        k[..32].copy_from_slice(&Sha256::digest(anahtar));
+    } else {
+        k[..anahtar.len()].copy_from_slice(anahtar);
+    }
+    let mut ic = Sha256::new();
+    ic.update(k.iter().map(|b| b ^ 0x36).collect::<Vec<u8>>());
+    ic.update(veri);
+    let ic = ic.finalize();
+    let mut dis = Sha256::new();
+    dis.update(k.iter().map(|b| b ^ 0x5c).collect::<Vec<u8>>());
+    dis.update(ic);
+    dis.finalize().into()
+}
+
+/// PBKDF2-HMAC-SHA256, tek blok (32 bayt), onaltılık metin.
+fn pbkdf2_ozet(sifre: &str) -> String {
+    let mut ilk = TEKNISYEN_TUZ.to_vec();
+    ilk.extend_from_slice(&1u32.to_be_bytes());
+    let mut u = hmac_sha256(sifre.as_bytes(), &ilk);
+    let mut t = u;
+    for _ in 1..TEKNISYEN_TUR {
+        u = hmac_sha256(sifre.as_bytes(), &u);
+        for (a, b) in t.iter_mut().zip(u.iter()) {
+            *a ^= b;
+        }
+    }
+    t.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+/// Flutter'dan `mainGetCommon("camlica-teknisyen-sifre:<şifre>")` ile çağrılır: "Y" ya da "N".
+pub fn teknisyen_sifresi_dogru_mu(sifre: &str) -> bool {
+    let beklenen = TEKNISYEN_SIFRE_OZETI.trim().to_lowercase();
+    if beklenen.len() != 64 || sifre.is_empty() {
+        return false;
+    }
+    let bulunan = pbkdf2_ozet(sifre);
+    // Sabit süreli karşılaştırma.
+    bulunan
+        .bytes()
+        .zip(beklenen.bytes())
+        .fold(0u8, |f, (a, b)| f | (a ^ b))
+        == 0
+}

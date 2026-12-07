@@ -2755,6 +2755,14 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
 }
 
 pub fn main_get_common(key: String) -> String {
+    // Çamlıca: teknisyen şifresi denetimi (şifre kaydedilmez, günlüğe yazılmaz).
+    if let Some(sifre) = key.strip_prefix("camlica-teknisyen-sifre:") {
+        return if crate::camlica::teknisyen_sifresi_dogru_mu(sifre) {
+            "Y".to_owned()
+        } else {
+            "N".to_owned()
+        };
+    }
     if key == "is-printer-installed" {
         #[cfg(target_os = "windows")]
         {
