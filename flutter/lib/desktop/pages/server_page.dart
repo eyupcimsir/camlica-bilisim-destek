@@ -21,6 +21,7 @@ import '../../common/widgets/chat_page.dart';
 import '../../models/file_model.dart';
 import '../../models/platform_model.dart';
 import '../../models/server_model.dart';
+import '../widgets/camlica_bilgi.dart';
 
 /// Set only by this window's own close control, and only once the user has confirmed. Any other
 /// way the window can go - a session logout closing every window, the window manager, a native
@@ -368,12 +369,16 @@ Widget buildConnectionCard(Client client) {
       key: ValueKey(client.id),
       children: [
         _CmHeader(client: client),
-        client.type_() == ClientType.file ||
-                client.type_() == ClientType.portForward ||
-                client.type_() == ClientType.terminal ||
-                client.disconnected
-            ? Offstage()
-            : _PrivilegeBoard(client: client),
+        // Çamlıca: istek gelince açıklama kartı, bitince "Destek tamamlandı".
+        if (client.disconnected && client.authorized)
+          CamlicaDestekOzeti(client: client)
+        else if (!client.authorized)
+          const CamlicaIstekKarti()
+        else if (client.type_() != ClientType.file &&
+            client.type_() != ClientType.portForward &&
+            client.type_() != ClientType.terminal &&
+            !client.disconnected)
+          _PrivilegeBoard(client: client),
         Expanded(
           child: Align(
             alignment: Alignment.bottomCenter,
@@ -544,9 +549,9 @@ class _CmHeaderState extends State<_CmHeader>
                     Text(
                       client.authorized
                           ? client.disconnected
-                              ? translate("Disconnected")
-                              : translate("Connected")
-                          : "${translate("Request access to your device")}...",
+                              ? 'Bağlantı sona erdi'
+                              : 'Bağlı'
+                          : 'Bağlanmak istiyor...',
                       style: TextStyle(color: Colors.white),
                     ).marginOnly(right: 8.0),
                     if (client.authorized)
@@ -1049,7 +1054,7 @@ class _CmControlPanel extends StatelessWidget {
               child: buildButton(context,
                   color: Colors.redAccent,
                   onClick: handleDisconnect,
-                  text: 'Disconnect',
+                  text: 'Bağlantıyı kes',
                   icon: Icon(
                     Icons.link_off_rounded,
                     color: Colors.white,
@@ -1071,7 +1076,9 @@ class _CmControlPanel extends StatelessWidget {
             child: buildButton(context,
                 color: MyTheme.accent,
                 onClick: handleClose,
-                text: 'Close',
+                text: 'Kapat',
+                height: 40,
+                fontSize: 15,
                 textColor: Colors.white)),
       ],
     ).marginOnly(bottom: buttonBottomMargin);
@@ -1097,7 +1104,7 @@ class _CmControlPanel extends StatelessWidget {
             handleElevate(context);
             windowManager.minimize();
           },
-              text: 'Accept and Elevate',
+              text: 'Kabul et ve tam yetki ver',
               icon: Icon(
                 Icons.security_rounded,
                 color: Colors.white,
@@ -1111,29 +1118,33 @@ class _CmControlPanel extends StatelessWidget {
           children: [
             if (showAccept)
               Expanded(
-                child: Column(
-                  children: [
-                    buildButton(
-                      context,
-                      color: MyTheme.accent,
-                      onClick: () {
-                        handleAccept(context);
-                        windowManager.minimize();
-                      },
-                      text: 'Accept',
-                      textColor: Colors.white,
-                    ),
-                  ],
+                flex: 3,
+                child: buildButton(
+                  context,
+                  color: const Color(0xFF1E9E52),
+                  onClick: () {
+                    handleAccept(context);
+                    windowManager.minimize();
+                  },
+                  icon: const Icon(Icons.check_rounded,
+                      color: Colors.white, size: 20),
+                  text: 'Kabul Et',
+                  height: 46,
+                  fontSize: 16,
+                  textColor: Colors.white,
                 ),
               ),
             Expanded(
+              flex: 2,
               child: buildButton(
                 context,
                 color: Colors.transparent,
-                border: Border.all(color: Colors.grey),
+                border: Border.all(color: const Color(0xFFCFCBC3)),
                 onClick: handleDisconnect,
-                text: 'Cancel',
-                textColor: null,
+                text: 'Reddet',
+                height: 46,
+                fontSize: 15,
+                textColor: const Color(0xFF6E6E73),
               ),
             ),
           ],
@@ -1150,27 +1161,35 @@ class _CmControlPanel extends StatelessWidget {
       required String text,
       required Color? textColor,
       String? tooltip,
+      double height = 28,
+      double fontSize = 14,
       GestureTapDownCallback? onTapDown}) {
     assert(!(onClick == null && onTapDown == null));
     Widget textWidget;
     if (icon != null) {
       textWidget = Text(
         translate(text),
-        style: TextStyle(color: textColor),
+        style: TextStyle(
+            color: textColor,
+            fontSize: fontSize,
+            fontWeight: height > 28 ? FontWeight.w600 : null),
         textAlign: TextAlign.center,
       );
     } else {
       textWidget = Expanded(
         child: Text(
           translate(text),
-          style: TextStyle(color: textColor),
+          style: TextStyle(
+              color: textColor,
+              fontSize: fontSize,
+              fontWeight: height > 28 ? FontWeight.w600 : null),
           textAlign: TextAlign.center,
         ),
       );
     }
     final borderRadius = BorderRadius.circular(10.0);
     final btn = Container(
-      height: 28,
+      height: height,
       decoration: BoxDecoration(
           color: color, borderRadius: borderRadius, border: border),
       child: InkWell(

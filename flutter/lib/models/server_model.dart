@@ -13,6 +13,7 @@ import 'package:window_manager/window_manager.dart';
 import '../common.dart';
 import '../common/formatter/id_formatter.dart';
 import '../desktop/pages/server_page.dart' as desktop;
+import '../desktop/widgets/camlica_bilgi.dart' show CamlicaOturum;
 import '../desktop/widgets/tabbar_widget.dart';
 import '../mobile/pages/server_page.dart';
 import '../mobile/widgets/android_file_transfer_setup.dart';
@@ -536,6 +537,7 @@ class ServerModel with ChangeNotifier {
     try {
       final client = Client.fromJson(jsonDecode(evt["client"]));
       if (client.authorized) {
+        CamlicaOturum.basladi(client.id); // Çamlıca: süre sayımı
         parent.target?.dialogManager.dismissByTag(getLoginDialogTag(client.id));
         final index = _clients.indexWhere((c) => c.id == client.id);
         if (index < 0) {
@@ -711,10 +713,25 @@ class ServerModel with ChangeNotifier {
         final index = _clients.indexWhere((client) => client.id == id);
         if (index >= 0) {
           if (close) {
+            CamlicaOturum.unut(id);
             _clients.removeAt(index);
             tabController.remove(index);
           } else {
             _clients[index].disconnected = true;
+            // Çamlıca: destek bitti; süreyi kaydet, pencereyi öne getir ki
+            // müşteri "Destek tamamlandı" özetini görsün.
+            CamlicaOturum.bitti(_clients[index]);
+            if (desktopType == DesktopType.cm && !hideCm) {
+              cmHiddenTimer?.cancel();
+              cmHiddenTimer = null;
+              () async {
+                try {
+                  await windowManager.restore();
+                  await windowManager.show();
+                  await windowManager.focus();
+                } catch (_) {}
+              }();
+            }
           }
         }
         parent.target?.dialogManager.dismissByTag(getLoginDialogTag(id));
