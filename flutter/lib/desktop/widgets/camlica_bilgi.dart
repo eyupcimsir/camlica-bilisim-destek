@@ -10,6 +10,7 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/hbbs/hbbs.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:get/get.dart';
@@ -101,35 +102,81 @@ Future<void> _yenidenAc() async {
 
 const _teknisyenAyari = 'camlica-teknisyen';
 
-/// Teknisyen girişi: yalnız teknisyen şifresi sorulur. Doğruysa bu bilgisayar
+/// Teknisyen girişi: kullanıcı adı ve şifre. Önce Servis hesabıyla giriş denenir
+/// (adres defteri bu hesapla açılır). Servis'e ulaşılamazsa ya da hesap yoksa
+/// ortak teknisyen şifresi de kabul edilir. Başarılı girişten sonra bu bilgisayar
 /// kalıcı olarak teknisyen haline geçer ("Teknisyen çıkışı" denene kadar).
 Future<void> camlicaTeknisyenGirisi() async {
+  final kullanici = TextEditingController();
   final sifre = TextEditingController();
   final hata = ''.obs;
   final bekliyor = false.obs;
   gFFI.dialogManager.show((setState, close, context) {
+    Future<void> teknisyenYap(String mesaj) async {
+      await bind.mainSetLocalOption(key: _teknisyenAyari, value: 'Y');
+      // Kurulu bilgisayarda arka plandaki hizmet de bilsin (şifreyle bağlanma için).
+      try {
+        await bind.mainSetOption(key: _teknisyenAyari, value: 'Y');
+      } catch (_) {}
+      close();
+      showToast(mesaj);
+      await Future.delayed(const Duration(milliseconds: 1200));
+      await _yenidenAc();
+    }
+
     Future<void> dene() async {
       if (bekliyor.value) return;
+      final ad = kullanici.text.trim();
       final s = sifre.text;
       if (s.isEmpty) return;
       bekliyor.value = true;
       hata.value = '';
-      final sonuc =
-          await bind.mainGetCommon(key: 'camlica-teknisyen-sifre:$s');
-      if (sonuc == 'Y') {
-        await bind.mainSetLocalOption(key: _teknisyenAyari, value: 'Y');
-        close();
-        showToast('Teknisyen girişi yapıldı, program yeniden açılıyor');
-        await Future.delayed(const Duration(milliseconds: 900));
-        await _yenidenAc();
+      String? hesapHatasi;
+      if (ad.isNotEmpty) {
+        try {
+          final cevap = await gFFI.userModel.login(LoginRequest(
+              username: ad,
+              password: s,
+              id: await bind.mainGetMyId(),
+              uuid: await bind.mainGetUuid(),
+              autoLogin: true,
+              type: HttpType.kAuthReqTypeAccount));
+          if (cevap.type == HttpType.kAuthResTypeToken &&
+              cevap.access_token != null) {
+            await bind.mainSetLocalOption(
+                key: 'access_token', value: cevap.access_token!);
+            await bind.mainSetLocalOption(
+                key: 'user_info', value: jsonEncode(cevap.user ?? {}));
+            await teknisyenYap('Hoş geldiniz $ad, program yeniden açılıyor');
+            return;
+          }
+          hesapHatasi = 'Bu hesapla giriş yapılamadı.';
+        } on RequestException catch (_) {
+          hesapHatasi = 'Kullanıcı adı ya da şifre yanlış.';
+        } catch (_) {
+          hesapHatasi = 'Servis paneline ulaşılamadı.';
+        }
+      }
+      // Ortak teknisyen şifresi (Servis hesabı olmadan, adres defteri açılmaz).
+      final ortak = await bind.mainGetCommon(key: 'camlica-teknisyen-sifre:$s');
+      if (ortak == 'Y') {
+        await teknisyenYap(ad.isEmpty
+            ? 'Teknisyen girişi yapıldı, program yeniden açılıyor'
+            : 'Teknisyen girişi yapıldı. Adres defteri için Servis hesabı gerekir.');
         return;
       }
       // Yanlış şifrede kısa bekleme: art arda deneme zorlaşsın.
       await Future.delayed(const Duration(seconds: 2));
       sifre.clear();
-      hata.value = 'Şifre yanlış.';
+      hata.value = hesapHatasi ?? 'Şifre yanlış.';
       bekliyor.value = false;
     }
+
+    InputDecoration alan(String etiket) => InputDecoration(
+          labelText: etiket,
+          border: const OutlineInputBorder(),
+          isDense: true,
+        );
 
     return CustomAlertDialog(
       title: const Text('Teknisyen girişi'),
@@ -137,17 +184,21 @@ Future<void> camlicaTeknisyenGirisi() async {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Bu bilgisayar bir kez giriş yapınca hep teknisyen olarak açılır.',
+          const Text(
+              'Servis hesabınızla girin. Bu bilgisayar bir kez giriş yapınca hep teknisyen olarak açılır.',
               style: TextStyle(fontSize: 12.5, color: _Renk.ikincil)),
           const SizedBox(height: 12),
           TextField(
-            controller: sifre,
+            controller: kullanici,
             autofocus: true,
+            decoration: alan('Kullanıcı adı'),
+            onSubmitted: (_) => dene(),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: sifre,
             obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'Teknisyen şifresi',
-              border: OutlineInputBorder(),
-            ),
+            decoration: alan('Şifre'),
             onSubmitted: (_) => dene(),
           ),
           Obx(() => hata.value.isEmpty
@@ -176,6 +227,9 @@ Future<void> camlicaTeknisyenCikisi() async {
     await gFFI.userModel.logOut();
   } catch (_) {}
   await bind.mainSetLocalOption(key: _teknisyenAyari, value: '');
+  try {
+    await bind.mainSetOption(key: _teknisyenAyari, value: '');
+  } catch (_) {}
   await _yenidenAc();
 }
 

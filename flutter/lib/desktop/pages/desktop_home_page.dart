@@ -466,8 +466,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     }
 
     if (isWindows && !bind.isDisableInstallation()) {
-      if (!bind.mainIsInstalled() && bind.isIncomingOnly()) {
-        // Çamlıca: RustDesk'in pembe kartı yerine sade kurulum satırı.
+      if (!bind.mainIsInstalled()) {
+        // Çamlıca: RustDesk'in pembe kartı yerine sade kurulum satırı (iki halde de).
         return CamlicaKurulumKarti(onKur: () async {
           await rustDeskWinManager.closeAllSubWindows();
           bind.mainGotoInstall();

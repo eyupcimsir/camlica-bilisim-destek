@@ -32,8 +32,6 @@ pub fn uygula() {
     sabit.insert("relay-server".to_owned(), SUNUCU.to_owned());
     sabit.insert("key".to_owned(), ACIK_ANAHTAR.to_owned());
     sabit.insert("api-server".to_owned(), PANEL.to_owned());
-    // Şifreyle giriş kapalı: bağlantı yalnız müşteri ekranda "Kabul" deyince açılır.
-    sabit.insert("approve-mode".to_owned(), "click".to_owned());
     drop(sabit);
 
     let mut gomulu = config::BUILTIN_SETTINGS.write().unwrap();
@@ -41,14 +39,24 @@ pub fn uygula() {
     gomulu.insert("hide-server-settings".to_owned(), "Y".to_owned());
     gomulu.insert("hide-proxy-settings".to_owned(), "Y".to_owned());
     gomulu.insert("disable-change-id".to_owned(), "Y".to_owned());
-    gomulu.insert("disable-change-permanent-password".to_owned(), "Y".to_owned());
     drop(gomulu);
 
     // Tek program, iki hal:
     // Müşteri hali (varsayılan): yalnız gelen bağlantı kabul eder, kimseye bağlanamaz.
     // Teknisyen hali: müşteri ekranındaki "Teknisyen girişi" ile Servis hesabıyla
     // giriş yapılınca açılır (yerel ayar TEKNISYEN_AYARI = "Y"), bağlanabilir.
+    // Teknisyen bilgisayarında şifreyle bağlanma da açıktır: kendi aramızda bağlanırken
+    // teknisyen kendi sabit şifresini belirler, belirlemezse tek seferlik şifre her seferinde değişir.
     if !teknisyen_mi() {
+        // Müşteride şifreyle giriş kapalı: bağlantı yalnız müşteri "Kabul" deyince açılır.
+        config::OVERWRITE_SETTINGS
+            .write()
+            .unwrap()
+            .insert("approve-mode".to_owned(), "click".to_owned());
+        config::BUILTIN_SETTINGS
+            .write()
+            .unwrap()
+            .insert("disable-change-permanent-password".to_owned(), "Y".to_owned());
         config::HARD_SETTINGS
             .write()
             .unwrap()
@@ -90,7 +98,11 @@ pub fn teknisyen_mi() -> bool {
     if isaret.map_or(false, |i| i.exists()) {
         return true;
     }
-    if config::LocalConfig::get_option(TEKNISYEN_AYARI) == "Y" {
+    // Kurulu bilgisayarda gelen bağlantıları arka plandaki hizmet karşılar; o yerel
+    // ayarı göremez, bu yüzden giriş sırasında aynı bilgi genel ayara da yazılır.
+    if config::LocalConfig::get_option(TEKNISYEN_AYARI) == "Y"
+        || config::Config::get_option(TEKNISYEN_AYARI) == "Y"
+    {
         #[cfg(windows)]
         if let Some(e) = &exe {
             let _ = adresi_kaydet(e);
