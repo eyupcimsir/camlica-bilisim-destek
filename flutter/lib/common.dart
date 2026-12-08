@@ -700,7 +700,18 @@ String formatDurationToTime(Duration duration) {
   return "${totalTime.toString().padLeft(2, "0")}:${mins.toString().padLeft(2, "0")}:${secs.toString().padLeft(2, "0")}";
 }
 
+/// Çamlıca: bağlantı penceresinin içindeki dosya aktarımı paneli açıkken dolu.
+/// Panel modal olduğundan bu sırada gelen kapatma isteği panelin bağlantısındandır;
+/// uzak bağlantı sekmesi değil, yalnız panel kapanır.
+VoidCallback? camlicaDosyaPaneliKapat;
+
 closeConnection({String? id}) {
+  if (camlicaDosyaPaneliKapat != null && isDesktop) {
+    final kapat = camlicaDosyaPaneliKapat!;
+    camlicaDosyaPaneliKapat = null;
+    kapat();
+    return;
+  }
   if (isAndroid || isIOS) {
     () async {
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,

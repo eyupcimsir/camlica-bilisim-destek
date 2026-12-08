@@ -41,6 +41,12 @@ pub fn uygula() {
     gomulu.insert("disable-change-id".to_owned(), "Y".to_owned());
     drop(gomulu);
 
+    // Bağlanınca karşının sesi kapalı gelir; gerekirse oturumdaki ses düğmesiyle açılır.
+    config::DEFAULT_DISPLAY_SETTINGS
+        .write()
+        .unwrap()
+        .insert("disable_audio".to_owned(), "Y".to_owned());
+
     // Tek program, iki hal:
     // Müşteri hali (varsayılan): yalnız gelen bağlantı kabul eder, kimseye bağlanamaz.
     // Teknisyen hali: müşteri ekranındaki "Teknisyen girişi" ile Servis hesabıyla

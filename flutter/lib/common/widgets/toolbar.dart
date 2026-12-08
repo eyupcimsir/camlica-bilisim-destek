@@ -8,6 +8,7 @@ import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/widgets/camlica_dosya.dart';
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -597,7 +598,15 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text(translate('Transfer file')),
-          onPressed: () => connectWithToken(isFileTransfer: true)),
+          // Çamlıca: dosya aktarımı bu pencerenin içinde açılır.
+          onPressed: () => camlicaDosyaAktarimi(
+              id: id,
+              loginMethod: bind.sessionGetCommonSync(
+                      sessionId: ffi.sessionId,
+                      key: 'login_method',
+                      param: '') ??
+                  '',
+              connToken: bind.sessionGetConnToken(sessionId: ffi.sessionId))),
     );
     if (bind.mainGetBuildinOption(key: kOptionHideToolbarViewCamera) != 'Y') {
       v.add(

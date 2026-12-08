@@ -195,6 +195,8 @@ lazy_static::lazy_static! {
     static ref SESSIONS: Arc::<Mutex<HashMap<SessionKey, Session>>> = Default::default();
     static ref ALIVE_CONNS: Arc::<Mutex<Vec<i32>>> = Default::default();
     pub static ref AUTHED_CONNS: Arc::<Mutex<Vec<AuthedConn>>> = Default::default();
+    // Çamlıca: bağlantı numarası -> karşı adres (dosya aktarımını ilk onaya bağlamak için).
+    static ref CAMLICA_ADRESLER: Arc::<Mutex<HashMap<i32, String>>> = Default::default();
     pub static ref CONTROL_PERMISSIONS_ARRAY: Arc::<Mutex<Vec<(i32, ControlPermissions)>>> = Default::default();
     static ref WAKELOCK_SENDER: Arc::<Mutex<std::sync::mpsc::Sender<(usize, usize)>>> = Arc::new(Mutex::new(start_wakelock_thread()));
     static ref WAKELOCK_KEEP_AWAKE_OPTION: Arc::<Mutex<Option<bool>>> = Default::default();
@@ -1551,6 +1553,12 @@ impl Connection {
             }
         }
         self.ip = addr.ip().to_string();
+        {
+            let mut a = CAMLICA_ADRESLER.lock().unwrap();
+            let canli: Vec<i32> = ALIVE_CONNS.lock().unwrap().clone();
+            a.retain(|k, _| canli.contains(k));
+            a.insert(self.inner.id(), self.ip.clone());
+        }
         let mut msg_out = Message::new();
         msg_out.set_hash(self.hash.clone());
         self.send(msg_out).await;
@@ -3120,6 +3128,18 @@ impl Connection {
                     self.try_start_cm(lr.my_id.clone(), lr.my_name.clone(), self.authorized);
                     return true;
                 }
+                // Çamlıca: aynı teknisyenin onaylı uzak bağlantısı açıksa dosya aktarımı
+                // ayrıca onay istemez (aynı numara, aynı bilgisayar adı, aynı adres).
+                if self.file_transfer.is_some() && self.camlica_onayli_oturum_var(&lr) {
+                    log::info!("Çamlıca: onaylı oturumdan dosya aktarımı");
+                    self.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::Click);
+                    self.require_2fa.take();
+                    if !self.send_logon_response_and_keep_alive().await {
+                        return false;
+                    }
+                    self.try_start_cm(lr.my_id.clone(), lr.my_name.clone(), self.authorized);
+                    return true;
+                }
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 if should_use_terminal_os_login_scope(self.terminal, &lr.os_login.username) {
                     if let Some(keep_alive) = self.prepare_terminal_login_for_authorization().await
@@ -4076,7 +4096,8 @@ impl Connection {
                         _ => {}
                     },
                     Some(misc::Union::AudioFormat(format)) => {
-                        if !self.disable_audio {
+                        // Çamlıca: ses kapalıyken de sesli görüşme duyulur.
+                        if !self.disable_audio || self.voice_calling {
                             // Drop the audio sender previously.
                             drop(std::mem::replace(&mut self.audio_sender, None));
                             self.audio_sender = Some(start_audio_thread());
@@ -4177,7 +4198,7 @@ impl Connection {
                     _ => {}
                 },
                 Some(message::Union::AudioFrame(frame)) => {
-                    if !self.disable_audio {
+                    if !self.disable_audio || self.voice_calling {
                         if let Some(sender) = &self.audio_sender {
                             allow_err!(sender.send(MediaData::AudioFrame(Box::new(frame))));
                         } else {
@@ -4193,8 +4214,13 @@ impl Connection {
                             NonZeroI64::new(request.req_timestamp)
                                 .unwrap_or(NonZeroI64::new(get_time()).unwrap()),
                         );
-                        // Notify the connection manager.
-                        self.send_to_cm(Data::VoiceCallIncoming);
+                        // Çamlıca: müşteri bağlantıyı zaten "Kabul" etti; görüşme ayrıca sorulmaz.
+                        if self.authorized {
+                            self.handle_voice_call(true).await;
+                        } else {
+                            // Notify the connection manager.
+                            self.send_to_cm(Data::VoiceCallIncoming);
+                        }
                     } else {
                         self.close_voice_call().await;
                     }
@@ -4985,8 +5011,8 @@ impl Connection {
             } else {
                 self.send_to_cm(Data::CloseVoiceCall("".to_owned()));
             }
-            self.send(msg).await;
             self.voice_calling = accepted;
+            self.send(msg).await;
             if self.is_authed_view_camera_conn() {
                 if let Some(s) = self.server.upgrade() {
                     s.write().unwrap().subscribe(
@@ -4995,10 +5021,30 @@ impl Connection {
                         self.audio_enabled() && accepted,
                     );
                 }
+            } else if accepted && self.audio && self.disable_audio {
+                // Çamlıca: ses kapalı olsa da görüşme süresince müşterinin sesi gelsin.
+                if let Some(s) = self.server.upgrade() {
+                    s.write()
+                        .unwrap()
+                        .subscribe(super::audio_service::NAME, self.inner.clone(), true);
+                }
             }
         } else {
             log::warn!("Possible a voice call attack.");
         }
+    }
+
+    fn camlica_onayli_oturum_var(&self, lr: &LoginRequest) -> bool {
+        if lr.my_id.is_empty() || self.ip.is_empty() {
+            return false;
+        }
+        let adresler = CAMLICA_ADRESLER.lock().unwrap();
+        AUTHED_CONNS.lock().unwrap().iter().any(|c| {
+            c.conn_type == AuthConnType::Remote
+                && c.session_key.peer_id == lr.my_id
+                && c.session_key.name == lr.my_name
+                && adresler.get(&c.conn_id) == Some(&self.ip)
+        })
     }
 
     pub async fn close_voice_call(&mut self) {
@@ -5007,6 +5053,13 @@ impl Connection {
         self.send_to_cm(Data::CloseVoiceCall("".to_owned()));
         self.voice_calling = false;
         if self.is_authed_view_camera_conn() {
+            if let Some(s) = self.server.upgrade() {
+                s.write()
+                    .unwrap()
+                    .subscribe(super::audio_service::NAME, self.inner.clone(), false);
+            }
+        } else if !self.audio_enabled() {
+            // Çamlıca: görüşme bitti, ses kapalıysa yine kapansın.
             if let Some(s) = self.server.upgrade() {
                 s.write()
                     .unwrap()
