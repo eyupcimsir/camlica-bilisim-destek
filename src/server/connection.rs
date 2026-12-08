@@ -3130,7 +3130,7 @@ impl Connection {
                 }
                 // Çamlıca: aynı teknisyenin onaylı uzak bağlantısı açıksa dosya aktarımı
                 // ayrıca onay istemez (aynı numara, aynı bilgisayar adı, aynı adres).
-                if self.file_transfer.is_some() && self.camlica_onayli_oturum_var(&lr) {
+                if self.file_transfer.is_some() && self.camlica_onayli_oturum_var(&lr.my_id, &lr.my_name) {
                     log::info!("Çamlıca: onaylı oturumdan dosya aktarımı");
                     self.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::Click);
                     self.require_2fa.take();
@@ -5034,15 +5034,15 @@ impl Connection {
         }
     }
 
-    fn camlica_onayli_oturum_var(&self, lr: &LoginRequest) -> bool {
-        if lr.my_id.is_empty() || self.ip.is_empty() {
+    fn camlica_onayli_oturum_var(&self, my_id: &str, my_name: &str) -> bool {
+        if my_id.is_empty() || self.ip.is_empty() {
             return false;
         }
         let adresler = CAMLICA_ADRESLER.lock().unwrap();
         AUTHED_CONNS.lock().unwrap().iter().any(|c| {
             c.conn_type == AuthConnType::Remote
-                && c.session_key.peer_id == lr.my_id
-                && c.session_key.name == lr.my_name
+                && c.session_key.peer_id == my_id
+                && c.session_key.name == my_name
                 && adresler.get(&c.conn_id) == Some(&self.ip)
         })
     }
